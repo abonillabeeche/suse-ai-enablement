@@ -142,3 +142,103 @@
   if (document.readyState === 'complete') placeButtons(); else addEventListener('load', placeButtons);
   theme(); new MutationObserver(theme).observe(document.documentElement, { attributes: true }); new MutationObserver(theme).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme'] });
 })();
+
+/* Lab how-to videos play on top of the deck instead of opening a new window (owner 2026-12-10). Any link to
+   suse-ai-factory-videos.5glinux.com/#<id> whose id is in window.LAB_VIDEOS (injected per deck by check_deck.py from
+   the video site's catalogue) opens this player; unknown ids keep the normal link. */
+(function () {
+  const RX = /suse-ai-factory-videos\.5glinux\.com\/#([\w-]+)/;
+  let dlg, vid, ttl, ext;
+  function build() {
+    const st = document.createElement('style');
+    st.textContent = `
+.lv-dlg{margin:auto;padding:0;border:0;background:#000;width:min(1280px,92vw);max-width:92vw;border-radius:6px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lv-dlg::backdrop{background:rgba(6,26,22,.82)}
+.lv-bar{display:flex;align-items:center;gap:16px;padding:10px 16px;background:#0c322c;color:#fff;font:700 16px "SUSE",Arial,sans-serif}
+.lv-bar .lv-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-bar a{color:#30ba78;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}
+.lv-bar a:hover{text-decoration:underline}
+.lv-bar button{font:700 14px "SUSE",Arial,sans-serif;color:#0c322c;background:#30ba78;border:0;border-radius:999px;padding:6px 16px;cursor:pointer}
+.lv-dlg video{display:block;width:100%;aspect-ratio:16/9;max-height:calc(92vh - 50px);background:#000}`;
+    document.head.appendChild(st);
+    dlg = document.createElement('dialog'); dlg.className = 'lv-dlg';
+    dlg.innerHTML = '<div class="lv-bar"><span class="lv-t"></span><a target="_blank" rel="noopener">Open on the video site ↗</a><button type="button">Close</button></div><video controls playsinline preload="metadata"></video>';
+    document.body.appendChild(dlg);
+    vid = dlg.querySelector('video'); ttl = dlg.querySelector('.lv-t'); ext = dlg.querySelector('a');
+    dlg.querySelector('button').onclick = () => dlg.close();
+    ext.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });      // click on the backdrop
+    dlg.addEventListener('close', () => { vid.pause(); vid.removeAttribute('src'); vid.load(); });
+  }
+  window.__dtPlay = (v, href) => open(v, href);
+  function open(v, href) {
+    if (!dlg) build();
+    ttl.textContent = '▶ ' + (v.kind || 'Lab video') + ' · ' + v.title + (v.dur ? ' · ' + v.dur : '');
+    ext.hidden = !href; if (href) ext.href = href; vid.poster = v.poster || ''; vid.src = v.video;
+    dlg.showModal(); vid.focus();
+    const p = vid.play(); if (p && p.catch) p.catch(() => {});
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const m = RX.exec(a.getAttribute('href') || ''); const v = m && (window.LAB_VIDEOS || {})[m[1]];
+    if (!v) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { open(v, a.href); } catch (err) { window.open(a.href, '_blank', 'noopener'); }
+  }, true);
+  // while the player is open, keys drive the video, never the slides behind it
+  window.addEventListener('keydown', e => {
+    if (!dlg || !dlg.open) return;
+    if (e.key === 'Escape' || e.key === 'Tab') return;                                 // native close / focus
+    e.stopImmediatePropagation();
+    if (e.target === vid && !e.metaKey && !e.ctrlKey) {                                 // let the native controls act
+      if (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') return;
+    }
+    if (e.key === ' ') { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); vid.currentTime += 5; }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); vid.currentTime -= 5; }
+    else if (/^(f|F|n|N|o|O|d|D|h|H|PageUp|PageDown|ArrowUp|ArrowDown|Home|End)$/.test(e.key)) e.preventDefault();
+  }, true);
+})();
+
+/* Last slide: a thumbnail of this deck's recap (or full video) so learners watch it, then click Next (owner
+   2026-12-10). window.DECK_VIDEO is injected by check_deck.py from tools/media.json. The card takes the first spot
+   (bottom right, bottom centre, bottom left, middle right) that does not overlap anything on the slide. */
+(function () {
+  const v = window.DECK_VIDEO; if (!v) return;
+  if (!v.title) v.title = (window.DECK_META || {}).title || document.title;
+  const st = document.createElement('style');
+  st.textContent = `
+.dv-card{position:absolute;z-index:5;display:flex;gap:22px;align-items:center;width:640px;padding:16px 22px 16px 16px;border-radius:8px;background:#0c322c;color:#fff;border:0;cursor:pointer;text-align:left;font-family:"SUSE",Arial,sans-serif;box-shadow:0 8px 28px rgba(12,50,44,.28)}
+.dv-card:hover{box-shadow:0 0 0 4px #30ba78,0 8px 28px rgba(12,50,44,.28)}
+.dv-card .dv-th{position:relative;flex:none;width:256px;height:144px;border-radius:4px;background:#000 center/cover no-repeat}
+.dv-card .dv-th::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(48,186,120,.95) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l10 6-10 6z' fill='%230c322c'/%3E%3C/svg%3E") 55% 50%/34px no-repeat}
+.dv-card .dv-k{font:700 20px "SUSE Mono","JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:#30ba78}
+.dv-card .dv-h{font:700 28px/1.2 "SUSE",Arial,sans-serif;margin:6px 0}
+.dv-card .dv-p{font-size:20px;line-height:1.35;color:#cfe0da}
+body.recording .dv-card{display:none}`;
+  document.head.appendChild(st);
+  function place() {
+    const all = [...document.querySelectorAll('.slide')]; const last = all.filter(s => s.parentElement === all[0].parentElement).pop();
+    if (!last || last.querySelector('.dv-card') || !last.classList.contains('active')) return;
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'dv-card';
+    c.innerHTML = '<span class="dv-th"></span><span><div class="dv-k">' + v.kind + (v.dur ? ' · ' + v.dur : '') + '</div><div class="dv-h">' +
+      (v.kind === 'Recap' ? 'Watch the recap' : 'Watch the video') + '</div><div class="dv-p">' +
+      (v.kind === 'Recap' ? 'A short review of this deck. Then click Next.' : 'The whole deck, narrated. Then click Next.') + '</div></span>';
+    c.querySelector('.dv-th').style.backgroundImage = 'url("' + v.poster + '")';
+    c.addEventListener('click', e => { e.stopPropagation(); if (window.__dtPlay) window.__dtPlay(v, ''); });
+    last.appendChild(c);
+    const sc = last.getBoundingClientRect().width / 1920;
+    const others = [...last.querySelectorAll('*')].filter(el => !c.contains(el) && el !== c && el.children.length === 0 || /^(A|BUTTON|IMG|svg)$/i.test(el.tagName))
+      .filter(el => !c.contains(el)).map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+    const spots = [{ right: 96, bottom: 150 }, { left: 640, bottom: 150 }, { left: 96, bottom: 150 }, { right: 96, top: 470 }, { right: 96, bottom: 40 }];
+    const free = () => { const r = c.getBoundingClientRect(), m = 12 * sc; return !others.some(o => !(o.right < r.left - m || o.left > r.right + m || o.bottom < r.top - m || o.top > r.bottom + m)); };
+    for (const p of spots) {
+      c.style.left = c.style.right = c.style.top = c.style.bottom = '';
+      Object.entries(p).forEach(([k, val]) => { c.style[k] = val + 'px'; });
+      if (free()) { c.dataset.spot = JSON.stringify(p); return; }
+    }
+    c.dataset.spot = 'overlap';
+  }
+  new MutationObserver(place).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  addEventListener('load', place); addEventListener('hashchange', () => setTimeout(place, 50));
+})();
