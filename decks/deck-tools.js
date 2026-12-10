@@ -104,6 +104,8 @@
   btnAll.addEventListener('click', e => { e.stopPropagation(); open(); });
   const fsLabel = () => { btnFs.innerHTML = (fsEl() ? ICON_EXIT + '<span>Exit full screen</span>' : ICON_FS + '<span>Full screen</span>'); };
   document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
+  // H = back to the learning path (the .homelink pill; owner 2026-12-10)
+  document.addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea|select/i.test(e.target.tagName)) { const a = document.querySelector('.homelink'); if (a) { e.preventDefault(); location.href = a.href; } } });
   document.addEventListener('keydown', e => { if ((e.key === 'o' || e.key === 'O') && !e.metaKey && !e.ctrlKey && !/input|textarea|select/i.test(e.target.tagName) && !ov.classList.contains('open')) { e.preventDefault(); open(); } });
 
   /* overview */
