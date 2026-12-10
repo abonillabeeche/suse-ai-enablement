@@ -248,10 +248,11 @@ body.recording .dv-card{display:none}`;
    turns it on; the choice is remembered across decks. On: each slide plays its clip on arrival, and clicking an
    interactive element plays that element's clip (the n-th click on a repeated selector plays the n-th line). */
 (function () {
-  const A = window.DECK_AUDIO;
-  if (!A || document.body.classList.contains('recording')) return;
+  const A = window.DECK_AUDIO, DEMO = !!window.LISTEN_DEMO;   // F0 shows the button in its video (no sound)
+  const REC = document.body.classList.contains('recording');
+  if ((!A && !DEMO) || (REC && !DEMO)) return;
   const KEY = 'dtListen';
-  let on = localStorage.getItem(KEY) === '1', cur = -1, counts = {};
+  let on = !REC && localStorage.getItem(KEY) === '1', cur = -1, counts = {};
   const au = new Audio(); au.preload = 'auto';
   const st = document.createElement('style');
   st.textContent = `.dt-listen{position:fixed;top:14px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;font:700 15px "SUSE",Arial,sans-serif;
@@ -259,7 +260,7 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
 .dt-listen.on{background:#30ba78}.dt-listen:hover{background:#fff}
 .dt-listen i{display:inline-flex;gap:2px;align-items:flex-end;height:14px}.dt-listen i b{width:3px;height:4px;background:currentColor;border-radius:1px}
 .dt-listen.play i b{animation:dtbar .9s ease-in-out infinite}.dt-listen.play i b:nth-child(2){animation-delay:.2s}.dt-listen.play i b:nth-child(3){animation-delay:.4s}
-@keyframes dtbar{0%,100%{height:4px}50%{height:14px}}body.recording .dt-listen{display:none}`;
+@keyframes dtbar{0%,100%{height:4px}50%{height:14px}}`;
   document.head.appendChild(st);
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'dt-listen'; btn.title = 'Read the slides with narration (L)';
@@ -271,7 +272,7 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
   au.onpause = au.onended = () => btn.classList.remove('play');
   const stop = () => { au.pause(); };
   let pending = null;  // autoplay blocked on a fresh page load: start on the first click or key instead
-  const play = c => { stop(); pending = null; if (!on || !c) return; au.src = A.base + c.f; const p = au.play();
+  const play = c => { stop(); pending = null; if (!on || !c || !A || REC) return; au.src = A.base + c.f; const p = au.play();
     if (p && p.catch) p.catch(() => { pending = c; }); };
   const retry = () => { if (pending && on && au.paused) { const c = pending; pending = null; au.src = A.base + c.f; au.play().catch(() => {}); } };
   addEventListener('pointerdown', () => setTimeout(retry, 0), true); addEventListener('keydown', () => setTimeout(retry, 0), true);
@@ -279,15 +280,15 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
   const current = () => slides().findIndex(s => s.classList.contains('active') || s.classList.contains('on') || s.classList.contains('current'));
   function arrive(force) {
     const i = current(); if (i < 0 || (i === cur && !force)) return;
-    cur = i; counts = {}; play(A.slides[i]);
+    cur = i; counts = {}; play(A && A.slides[i]);
   }
-  function toggle() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); label(); if (on) arrive(true); else stop(); }
+  function toggle() { on = !on; if (!REC) localStorage.setItem(KEY, on ? '1' : '0'); label(); if (on) arrive(true); else stop(); }
   btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
   document.addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea|select/i.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); toggle(); } });
   // clicks on interactive elements of the current slide
   document.addEventListener('click', e => {
     if (!on || !(e.target instanceof Element) || e.target.closest('.dt-listen,dialog')) return;
-    const list = A.clicks[current()] || [];
+    const list = (A && A.clicks[current()]) || [];
     const hit = list.find(c => { try { return e.target.closest(c.click); } catch (_) { return false; } });
     if (!hit) return;
     const same = list.filter(c => c.click === hit.click), n = counts[hit.click] || 0;
