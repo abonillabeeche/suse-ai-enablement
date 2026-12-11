@@ -317,3 +317,40 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   label(); place(); addEventListener('resize', place); addEventListener('load', () => { place(); cur = current(); if (on) arrive(true); });
 })();
+
+/* Completion (owner 2026-12-10): reaching the last slide marks the deck completed on the hub (same localStorage key as
+   tools/build_site.py), unless the learner ticks "Review again later" next to the Next link (left of it: below it collides with the recap card on short decks). Ticking it unmarks the deck
+   and flags it on the hub; unticking marks it completed again. Hidden in recordings. */
+(function () {
+  if (document.body.classList.contains('recording')) return;
+  const KEY = 'suse-ai-enablement-done', RK = KEY + '-review';
+  const id = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
+  if (!id) return;
+  const get = k => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch (_) { return new Set(); } };
+  const put = (k, s) => { try { localStorage.setItem(k, JSON.stringify([...s])); } catch (_) {} };
+  const all = [...document.querySelectorAll('.slide')], par = all[0] && all[0].parentElement;
+  const slides = all.filter(s => s.parentElement === par), last = slides[slides.length - 1];
+  if (!last) return;
+  const st = document.createElement('style');
+  st.textContent = '.dt-nextwrap{display:inline-flex;align-items:center;gap:28px;margin-left:auto}.dt-review{display:flex;align-items:center;gap:12px;white-space:nowrap;font:500 22px var(--font-body,Arial,sans-serif);color:var(--dim,#5b6b67);cursor:pointer;user-select:none}'
+    + '.dt-review input{width:24px;height:24px;accent-color:var(--cat,#30ba78);cursor:pointer}.dt-review.dt-free{position:absolute;right:96px;bottom:84px;z-index:5}';
+  document.head.appendChild(st);
+  const lab = document.createElement('label');
+  lab.className = 'dt-review'; lab.title = 'Tick to keep this deck unfinished on the learning path';
+  lab.innerHTML = '<input type="checkbox" id="dt-review"><span>Review again later</span>';  // span: the recap card's free-spot check sees only leaf elements
+  const nl = last.querySelector('.nextlink');
+  if (nl) { const w = document.createElement('span'); w.className = 'dt-nextwrap'; nl.replaceWith(w); w.append(lab, nl); }
+  else { lab.classList.add('dt-free'); if (getComputedStyle(last).position === 'static') last.style.position = 'relative'; last.appendChild(lab); }
+  const cb = lab.querySelector('input');
+  cb.checked = get(RK).has(id);
+  function apply() {
+    const d = get(KEY), r = get(RK);
+    if (cb.checked) { d.delete(id); r.add(id); } else { d.add(id); r.delete(id); }
+    put(KEY, d); put(RK, r);
+  }
+  cb.addEventListener('change', apply);
+  let marked = false;
+  const check = () => { if (!marked && (last.classList.contains('active') || last.classList.contains('on') || last.classList.contains('current'))) { marked = true; apply(); } };
+  new MutationObserver(check).observe(last, { attributes: true, attributeFilter: ['class'] });
+  check();
+})();
