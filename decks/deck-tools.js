@@ -293,10 +293,19 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
     const list = (A && A.clicks[current()]) || [];
     const hit = list.find(c => { try { return e.target.closest(c.click); } catch (_) { return false; } });
     if (!hit) return;
-    const same = list.filter(c => c.click === hit.click), n = counts[hit.click] || 0;
-    counts[hit.click] = n + 1;
-    if (hit.once && n > 0) return;
-    play(same[n % same.length]);
+    // `when` = a selector for the state a line belongs to (e.g. '#vt-mfg.sel'): checked just after the deck's own
+    // click handler ran, so the line matches what the slide now shows; lines without `when` are the fallback.
+    setTimeout(() => {
+      const all = list.filter(c => c.click === hit.click);
+      const ok = c => { try { return !!document.querySelector(c.when); } catch (_) { return false; } };
+      const cond = all.filter(c => c.when && ok(c));
+      const same = cond.length ? cond : all.filter(c => !c.when);
+      if (!same.length) return;
+      const key = hit.click + '|' + (cond.length ? cond[0].when : ''), n = counts[key] || 0;
+      counts[key] = n + 1;
+      if (same[0].once && n > 0) return;
+      play(same[n % same.length]);
+    }, 0);
   }
   document.addEventListener('click', e => { if (!(e.target instanceof Element) || !e.target.closest('input,select')) hear(e); }, true);
   document.addEventListener('change', hear, true);
