@@ -285,15 +285,21 @@ color:#0c322c;background:rgba(255,255,255,.92);border:1.5px solid #30ba78;border
   function toggle() { on = !on; if (!REC) localStorage.setItem(KEY, on ? '1' : '0'); label(); if (on) arrive(true); else stop(); }
   btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
   document.addEventListener('keydown', e => { if ((e.key === 'l' || e.key === 'L') && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea|select/i.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); toggle(); } });
-  // clicks on interactive elements of the current slide
-  document.addEventListener('click', e => {
+  // clicks on interactive elements of the current slide. demo lines rotate (the n-th click plays the n-th line);
+  // `once` lines (NOTES[i].listen) play on the first click per slide visit only, so steppers do not repeat.
+  // Sliders and inputs speak when the learner lets go (change event).
+  function hear(e) {
     if (!on || !(e.target instanceof Element) || e.target.closest('.dt-listen,dialog')) return;
     const list = (A && A.clicks[current()]) || [];
     const hit = list.find(c => { try { return e.target.closest(c.click); } catch (_) { return false; } });
     if (!hit) return;
     const same = list.filter(c => c.click === hit.click), n = counts[hit.click] || 0;
-    counts[hit.click] = n + 1; play(same[n % same.length]);
-  }, true);
+    counts[hit.click] = n + 1;
+    if (hit.once && n > 0) return;
+    play(same[n % same.length]);
+  }
+  document.addEventListener('click', e => { if (!(e.target instanceof Element) || !e.target.closest('input,select')) hear(e); }, true);
+  document.addEventListener('change', hear, true);
   // slide changes (keys, buttons, hash, overview): watch the slides' class attribute
   const mo = new MutationObserver(() => setTimeout(() => arrive(false), 30));
   slides().forEach(s => mo.observe(s, { attributes: true, attributeFilter: ['class'] }));
